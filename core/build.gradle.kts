@@ -22,6 +22,7 @@ kotlin {
 
 dependencies {
     implementation(libs.okhttp)
+    implementation(libs.security.crypto)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
     implementation(libs.work.runtime)

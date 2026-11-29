@@ -135,6 +135,7 @@ private fun ExtractionScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+        TranscriptionControls(workId)
         Button(onClick = { pick.launch(arrayOf("video/*")) }, enabled = update == null || update.finished) {
             Text("Choose video")
         }

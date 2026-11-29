@@ -19,6 +19,8 @@ internal class OutputFolder(private val resolver: ContentResolver, val uri: Uri)
         }
     }
 
+    fun find(name: String): Uri? = children[name]
+
     fun file(name: String, mime: String): Uri = children.getOrPut(name) {
         checkNotNull(DocumentsContract.createDocument(resolver, uri, mime, name)) {
             "Cannot create $name in the selected folder."
