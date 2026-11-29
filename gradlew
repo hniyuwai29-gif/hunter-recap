@@ -23,4 +23,4 @@ if [ ! -f "$jar" ] || ! verify "$jar"; then
     mv "$tmp" "$jar"
 fi
 
-exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar "$jar" "$@"
+exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -classpath "$jar" org.gradle.wrapper.GradleWrapperMain "$@"
