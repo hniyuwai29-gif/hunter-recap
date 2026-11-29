@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -49,6 +50,29 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private val previewSaver = Saver<RecapJob?, Bundle>(
+    save = { job ->
+        job?.let {
+            Bundle().apply {
+                putString("id", it.jobId)
+                putString("name", it.videoName)
+                putString("uri", it.videoUri)
+                putLong("duration", requireNotNull(it.videoDurationMs))
+                putLong("size", it.videoSizeBytes ?: -1L)
+            }
+        }
+    },
+    restore = {
+        RecapJob(
+            jobId = requireNotNull(it.getString("id")),
+            videoName = requireNotNull(it.getString("name")),
+            videoUri = requireNotNull(it.getString("uri")),
+            videoDurationMs = it.getLong("duration"),
+            videoSizeBytes = it.getLong("size").takeIf { size -> size >= 0 }
+        )
+    }
+)
+
 @Composable
 private fun ExtractionScreen() {
     val context = LocalContext.current
@@ -56,7 +80,7 @@ private fun ExtractionScreen() {
     var video by rememberSaveable { mutableStateOf<String?>(null) }
     var workId by rememberSaveable { mutableStateOf<String?>(null) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
-    var preview by remember(video) { mutableStateOf<RecapJob?>(null) }
+    var preview by rememberSaveable(stateSaver = previewSaver) { mutableStateOf<RecapJob?>(null) }
     val update = workId?.let { id ->
         val updates = remember(id) { ExtractionWorker.updates(context.applicationContext, id) }
         updates.collectAsState(ExtractionUpdate()).value
@@ -66,6 +90,7 @@ private fun ExtractionScreen() {
         if (uri != null) {
             try {
                 context.contentResolver.takePersistableUriPermission(uri, read)
+                preview = null
                 video = uri.toString()
                 workId = null
                 message = null
@@ -74,9 +99,9 @@ private fun ExtractionScreen() {
             }
         }
     }
-    LaunchedEffect(video, workId) {
+    LaunchedEffect(video, workId, preview == null) {
         val uri = video ?: return@LaunchedEffect
-        if (workId == null) {
+        if (workId == null && preview == null) {
             try {
                 preview = inspectVideo(context, Uri.parse(uri))
             } catch (cancelled: CancellationException) {
