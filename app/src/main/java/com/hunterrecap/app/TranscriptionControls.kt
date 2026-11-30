@@ -10,6 +10,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.hunterrecap.core.recap.RecapWorker
+import com.hunterrecap.core.narration.NarrationSettings
+import com.hunterrecap.core.data.NarrationVoice
 import com.hunterrecap.core.data.JobStatus
 import com.hunterrecap.core.data.PipelineStage
 import com.hunterrecap.core.transcript.*
@@ -30,13 +32,14 @@ internal fun TranscriptionControls(currentId: String?) {
         var failed by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { if (!saving) settings = false },
-            title = { Text("Gemini API key") },
+            title = { Text("Settings") },
             text = {
                 Column {
                     OutlinedTextField(value = draft, onValueChange = { draft = it }, singleLine = true,
-                        label = { Text("Enter or replace key") }, visualTransformation = PasswordVisualTransformation(),
+                        label = { Text("Gemini API key") }, visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                     TextButton(onClick = { links.openUri(AI_STUDIO) }) { Text("Google AI Studio") }
+                    VoiceSetting()
                     if (failed) Text("Key ကို ဖုန်းထဲတွင် မသိမ်းနိုင်ပါ — ပြန်လုပ်ပါ")
                 }
             },
@@ -98,4 +101,44 @@ internal fun TranscriptionControls(currentId: String?) {
             }) { Text(if (transcription) "Resume transcription" else "Transcribe with Gemini") }
         }
     }
+}
+
+@Composable
+private fun VoiceSetting() {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var selected by remember { mutableStateOf<NarrationVoice?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(context) {
+        try {
+            selected = NarrationSettings.voice(context)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            error = "သိမ်းထားသော အသံကို ဖတ်၍ မရပါ — အသံပြန်ရွေးပါ"
+        }
+    }
+    Text("ဇာတ်ကြောင်းဖတ်မည့် အသံ")
+    NarrationVoice.entries.forEach { voice ->
+        val name = if (voice == NarrationVoice.nilar) "နီလာ" else "သီဟ"
+        FilterChip(selected = selected == voice, enabled = !saving && (selected != null || error != null),
+            label = { Text(name) }, onClick = {
+                saving = true
+                scope.launch {
+                    try {
+                        NarrationSettings.save(context, voice)
+                        selected = voice
+                        error = null
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (e: Exception) {
+                        error = "အသံရွေးချယ်မှုကို သိမ်း၍ မရပါ"
+                    } finally {
+                        saving = false
+                    }
+                }
+            })
+    }
+    error?.let { Text(it) }
 }
