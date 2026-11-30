@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +60,8 @@ import com.hunterrecap.core.media.ExtractionWorker
 import com.hunterrecap.core.media.inspectVideo
 import com.hunterrecap.core.recap.RecapResult
 import com.hunterrecap.core.recap.RecapWorker
+import com.hunterrecap.core.recap.deleteRecapJob
+import com.hunterrecap.core.recap.totalOutputSize
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -97,6 +100,7 @@ internal fun JobScreen() {
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var preview by rememberSaveable(stateSaver = previewSaver) { mutableStateOf<RecapJob?>(null) }
     var selectedJob by remember { mutableStateOf<RecapJob?>(null) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
     val update = workId?.let { id ->
         val updates = remember(id) { ExtractionWorker.updates(context.applicationContext, id) }
         updates.collectAsState(ExtractionUpdate()).value
@@ -159,6 +163,14 @@ internal fun JobScreen() {
             JobProgress(job)
             ResultsViewer(job)
         }
+        Button(onClick = { showHistory = !showHistory }) {
+            Text(if (showHistory) "မှတ်တမ်း ပိတ်ပါ" else "အရင်လုပ်ခဲ့တဲ့ recap တွေ")
+        }
+        if (showHistory) {
+            JobHistorySection(onJobDeleted = { deletedId ->
+                if (selectedJob?.jobId == deletedId) selectedJob = null
+            })
+        }
         Button(onClick = { pick.launch(arrayOf("video/*")) }, enabled = update == null || update.finished) {
             Text("ဗီဒီယို ရွေးပါ")
         }
@@ -183,6 +195,88 @@ internal fun JobScreen() {
             }
         }
         message?.let { Text(it) }
+    }
+}
+
+@Composable
+private fun JobHistorySection(onJobDeleted: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val jobs by remember(context.applicationContext) {
+        RecapWorker.observeAllJobs(context.applicationContext)
+    }.collectAsState(emptyList())
+    val totalSize by produceState<Long?>(null, jobs) {
+        value = try {
+            totalOutputSize(context.applicationContext)
+        } catch (_: Exception) {
+            null
+        }
+    }
+    var viewing by remember { mutableStateOf<RecapJob?>(null) }
+    var toDelete by remember { mutableStateOf<RecapJob?>(null) }
+    var deleting by remember { mutableStateOf(false) }
+    var deleteMessage by remember { mutableStateOf<String?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("အရင်လုပ်ခဲ့တဲ့ recap တွေ", style = MaterialTheme.typography.titleMedium)
+        totalSize?.let { Text("သိုလှောင်မှု စုစုပေါင်း — " + Formatter.formatFileSize(context, it)) }
+        if (jobs.isEmpty()) {
+            Text("recap မရှိသေးဘူး")
+        } else {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(jobs, key = { it.jobId }) { job ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { viewing = job }) { Text(job.videoName) }
+                        Text(
+                            DateUtils.formatDateTime(
+                                context, job.createdAt,
+                                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME
+                            ) + " · " + statusLabel(job.status)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { toDelete = job }, enabled = !deleting) { Text("ဖျက်မည်") }
+                        }
+                    }
+                }
+            }
+        }
+        // Re-find the viewed job in the live list so its progress stays current.
+        val liveViewing = viewing?.let { selected -> jobs.find { it.jobId == selected.jobId } }
+        liveViewing?.let { job ->
+            JobProgress(job)
+            ResultsViewer(job)
+            Button(onClick = { viewing = null }) { Text("ပိတ်ပါ") }
+        }
+        deleteMessage?.let { Text(it) }
+    }
+    toDelete?.let { job ->
+        AlertDialog(
+            onDismissRequest = { if (!deleting) toDelete = null },
+            title = { Text("ဖျက်မှာလား?") },
+            text = { Text("“" + job.videoName + "” ကို ဖျက်လိုက်ရင် ရလဒ် ဖိုင်တွေ အကုန် ပျက်သွားမယ်။") },
+            confirmButton = {
+                TextButton(enabled = !deleting, onClick = {
+                    deleting = true
+                    scope.launch {
+                        try {
+                            deleteRecapJob(context.applicationContext, job.jobId)
+                            if (viewing?.jobId == job.jobId) viewing = null
+                            onJobDeleted(job.jobId)
+                            deleteMessage = "ဖျက်ပြီးပါပြီ"
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            deleteMessage = "ဖျက်၍ မရပါ — ပြန်ကြိုးစားပါ"
+                        } finally {
+                            deleting = false
+                            toDelete = null
+                        }
+                    }
+                }) { Text("ဖျက်မည်") }
+            },
+            dismissButton = {
+                TextButton(enabled = !deleting, onClick = { toDelete = null }) { Text("မဖျက်ဘူး") }
+            }
+        )
     }
 }
 
@@ -433,8 +527,11 @@ private suspend fun listOutputFiles(context: Context, jobId: String): List<Outpu
         val tree = context.getSharedPreferences("extracted-folders", Context.MODE_PRIVATE)
             .getString(jobId, null) ?: return@withContext emptyList()
         val treeUri = Uri.parse(tree)
+        // The stored URI is the job folder's own document URI, so its children
+        // are listed with its document ID — getTreeDocumentId would list the
+        // parent tree root instead.
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
-            treeUri, DocumentsContract.getTreeDocumentId(treeUri)
+            treeUri, DocumentsContract.getDocumentId(treeUri)
         )
         val cursor = context.contentResolver.query(
             childrenUri,
