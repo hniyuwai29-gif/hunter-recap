@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.hunterrecap.core.data.*
-import com.hunterrecap.core.narration.NarrationWorker
 import com.hunterrecap.core.recap.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
