@@ -27,4 +27,5 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.work.runtime)
     implementation(libs.media3.extractor)
+    testImplementation(libs.junit)
 }
