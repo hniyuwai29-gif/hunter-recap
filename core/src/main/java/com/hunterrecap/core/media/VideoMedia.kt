@@ -28,7 +28,7 @@ private inline fun <T> withVideo(context: Context, uri: Uri, block: (MediaMetada
 
 suspend fun inspectVideo(context: Context, uri: Uri): RecapJob = withContext(Dispatchers.IO) {
     val resolver = context.contentResolver
-    var name = "Video"
+    var name = "ဗီဒီယို"
     var size: Long? = null
     resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
         ?.use { cursor ->
@@ -43,7 +43,7 @@ suspend fun inspectVideo(context: Context, uri: Uri): RecapJob = withContext(Dis
     val duration = withVideo(context, uri) {
         it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
     }
-    require(duration != null && duration > 0) { "Cannot read the video duration." }
+    require(duration != null && duration > 0) { "ဗီဒီယိုရဲ့ ကြာချိန်ကို ဖတ်၍ မရပါ" }
     RecapJob(UUID.randomUUID().toString(), name, uri.toString(), duration, size)
 }
 
@@ -57,7 +57,7 @@ internal suspend fun copyAudio(
         val track = (0 until extractor.trackCount).firstOrNull {
             extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) in
                 listOf(MediaFormat.MIMETYPE_AUDIO_AAC, MediaFormat.MIMETYPE_AUDIO_MPEG)
-        } ?: error("This video has no AAC or MP3 audio track.")
+        } ?: error("ဒီဗီဒီယိုမှာ အသံလမ်းကြောင်း (AAC/MP3) မရှိပါ")
         val format = extractor.getTrackFormat(track)
         extractor.selectTrack(track)
         val aac = format.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC
@@ -70,10 +70,10 @@ internal suspend fun copyAudio(
         suspend fun copy(write: (Int, Long) -> Unit) {
             var wroteSample = false
             while (extractor.sampleTime >= 0) {
-                check(extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED == 0) { "Encrypted audio is unsupported." }
+                check(extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED == 0) { "ကုဒ်ဝှက်ထားသော အသံကို မထောက်ပံ့ပါ" }
                 buffer.clear()
                 val count = extractor.readSampleData(buffer, 0)
-                check(count in 1..buffer.capacity()) { "Cannot read the audio sample." }
+                check(count in 1..buffer.capacity()) { "အသံအပိုင်းကို ဖတ်၍ မရပါ" }
                 val time = extractor.sampleTime
                 buffer.position(0)
                 buffer.limit(count)
@@ -82,7 +82,7 @@ internal suspend fun copyAudio(
                 progress((time / 1000 * 50 / durationMs).coerceIn(0, 49).toInt())
                 extractor.advance()
             }
-            check(wroteSample) { "The audio track is empty." }
+            check(wroteSample) { "အသံလမ်းကြောင်း ဗလာဖြစ်နေပါတယ်" }
         }
         if (aac) {
             folder.descriptor(file).use { descriptor ->
@@ -126,7 +126,7 @@ internal suspend fun extractFrames(
                 reader.getScaledFrameAtTime(ms * 1000, mode, 960, 960)
             } else {
                 reader.getFrameAtTime(ms * 1000, mode)
-            } ?: error("Cannot extract a video frame at ${ms / 1000} seconds.")
+            } ?: error("ဗီဒီယို ပုံကို ထုတ်၍ မရပါ (${ms / 1000} စက္ကန့်)")
             try {
                 val file = folder.file("frame-${(ms / 1000).toString().padStart(6, '0')}.jpg", "image/jpeg")
                 folder.stream(file).use { check(image.compress(Bitmap.CompressFormat.JPEG, 85, it)) }
