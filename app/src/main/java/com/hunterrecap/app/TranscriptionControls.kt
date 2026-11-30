@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.hunterrecap.core.recap.RecapWorker
 import com.hunterrecap.core.data.JobStatus
 import com.hunterrecap.core.data.PipelineStage
 import com.hunterrecap.core.transcript.*
@@ -62,20 +63,23 @@ internal fun TranscriptionControls(currentId: String?) {
         )
     }
     notice?.let { Text(it) }
-    val jobs by remember(context) { TranscriptionWorker.available(context) }.collectAsState(emptyList())
+    val jobs by remember(context) { RecapWorker.selectable(context) }.collectAsState(emptyList())
     var selected by rememberSaveable(currentId) { mutableStateOf(currentId) }
     val job = jobs.find { it.jobId == selected } ?: jobs.firstOrNull() ?: return
     var menu by remember { mutableStateOf(false) }
-    TextButton(onClick = { menu = true }) { Text("Transcript · ${job.videoName}") }
+    TextButton(onClick = { menu = true }) { Text("အသံမှတ်တမ်း · ${job.videoName}") }
     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
         jobs.forEach {
             DropdownMenuItem(text = { Text(it.videoName) }, onClick = { selected = it.jobId; menu = false })
         }
     }
+    if (RecapWorker.canScript(job)) {
+        key(job.jobId) { RecapControls(job) }
+        return
+    }
     val transcription = job.currentStage == PipelineStage.transcription
     when {
         job.status == JobStatus.transcribing -> Text("Transcribing: ${job.progressPercent}%")
-        transcription && job.status == JobStatus.paused && job.progressPercent == 100 -> Text("Saved transcript.txt")
         else -> {
             job.transcriptNote?.let {
                 Text(it)

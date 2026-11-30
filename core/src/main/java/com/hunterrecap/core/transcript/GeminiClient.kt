@@ -46,7 +46,7 @@ internal class GeminiClient(private val key: String) {
                                     401, 403 -> INVALID_KEY
                                     429 -> RATE_LIMIT
                                     400 -> if ("API_KEY_INVALID" in it.body?.string().orEmpty()) INVALID_KEY
-                                           else "Gemini က အသံအပိုင်းကို လက်မခံပါ (400)"
+                                           else "Gemini က တောင်းဆိုချက်ကို လက်မခံပါ (400)"
                                     else -> "Gemini သို့ ပို့၍ မရပါ (HTTP ${it.code})"
                                 }
                                 throw TranscriptError(message)
@@ -96,6 +96,10 @@ internal class GeminiClient(private val key: String) {
         val prompt = "Transcribe audible speech verbatim in its original language. Preserve Burmese script. " +
             "Return a JSON object with a single string field text. Use an empty string for no speech."
         val parts = JSONArray().put(JSONObject().put("text", prompt)).put(audio)
+        return (generateJson(parts).get("text") as String).trim()
+    }
+
+    suspend fun generateJson(parts: JSONArray): JSONObject {
         val payload = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", parts)))
             .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
         val request = google("/v1beta/models/$model:generateContent").post(payload.toString().toRequestBody(json))
@@ -109,7 +113,7 @@ internal class GeminiClient(private val key: String) {
                     if (!part.optBoolean("thought")) append(part.optString("text"))
                 }
             }
-            (JSONObject(text).get("text") as String).trim()
+            JSONObject(text)
         }
     }
 
