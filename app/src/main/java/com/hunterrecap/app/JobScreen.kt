@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hunterrecap.core.data.JobStatus
 import com.hunterrecap.core.data.Narration
 import com.hunterrecap.core.data.PipelineStage
@@ -62,6 +63,7 @@ import com.hunterrecap.core.recap.RecapResult
 import com.hunterrecap.core.recap.RecapWorker
 import com.hunterrecap.core.recap.deleteRecapJob
 import com.hunterrecap.core.recap.totalOutputSize
+import com.hunterrecap.core.transcript.GeminiKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -128,7 +130,7 @@ internal fun JobScreen() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                message = error.localizedMessage ?: "Cannot read this video."
+                message = "ဗီဒီယိုကို ဖတ်၍ မရပါ — ဖိုင်ကို စစ်ပြီး ပြန်ရွေးပါ"
                 video = null
             }
         }
@@ -146,7 +148,7 @@ internal fun JobScreen() {
                     throw cancelled
                 } catch (error: Exception) {
                     workId = null
-                    message = error.localizedMessage ?: "Cannot start extraction."
+                    message = "ထုတ်ယူခြင်း စတင်၍ မရပါ — ပြန်လုပ်ပါ"
                 }
             }
         }
@@ -160,6 +162,9 @@ internal fun JobScreen() {
             SettingsScreen { showSettings = false }
             return@Column
         }
+        // Guidance when no Gemini key is saved yet: point at Settings instead
+        // of letting the user discover it only after a failed transcription.
+        KeyBanner(refreshKey = showSettings) { showSettings = true }
         TranscriptionControls(workId, onJobSelected = { selectedJob = it }, onOpenSettings = { showSettings = true })
         if (selectedJob == null && workId == null && preview == null) {
             Text("recap မရှိသေးဘူး — ဗီဒီယို ရွေးပြီး စလိုက်ပါ")
@@ -223,7 +228,11 @@ private fun JobHistorySection(onJobDeleted: (String) -> Unit) {
     var deleteMessage by remember { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("အရင်လုပ်ခဲ့တဲ့ recap တွေ", style = MaterialTheme.typography.titleMedium)
-        totalSize?.let { Text("သိုလှောင်မှု စုစုပေါင်း — " + Formatter.formatFileSize(context, it)) }
+        if (totalSize == null) {
+            Text("သိုလှောင်မှု တွက်ချက်နေသည်…")
+        } else {
+            Text("သိုလှောင်မှု စုစုပေါင်း — " + Formatter.formatFileSize(context, totalSize))
+        }
         if (jobs.isEmpty()) {
             Text("recap မရှိသေးဘူး")
         } else {
@@ -282,6 +291,28 @@ private fun JobHistorySection(onJobDeleted: (String) -> Unit) {
                 TextButton(enabled = !deleting, onClick = { toDelete = null }) { Text("မဖျက်ဘူး") }
             }
         )
+    }
+}
+
+@Composable
+private fun KeyBanner(refreshKey: Boolean, onOpenSettings: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    // Re-check whenever the Settings screen closes (refreshKey flips back
+    // to false) so the banner disappears right after a key is saved.
+    val hasKey by produceState<Boolean?>(null, refreshKey) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                GeminiKey.hasKey(context)
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    if (hasKey == false) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Gemini API key မထည့်ထားသေးပါ — recap လုပ်ဖို့ key လိုပါတယ်။ Google AI Studio မှာ အခမဲ့ လုပ်လို့ရပါတယ်။")
+            Button(onClick = onOpenSettings) { Text("Key ထည့်ရန်") }
+        }
     }
 }
 
@@ -347,21 +378,24 @@ private fun ResultsViewer(job: RecapJob) {
     if (job.currentStage != PipelineStage.subtitles && job.currentStage != PipelineStage.save_results) return
     val context = LocalContext.current.applicationContext
     val clipboard = LocalClipboardManager.current
-    val result by produceState<RecapResult?>(null, job.jobId, job.currentStage, job.status) {
+    // Load script and narration together so the viewer can tell "still
+    // loading" apart from "failed to load" instead of going blank.
+    val loaded by produceState<Pair<RecapResult?, Narration?>?>(null, job.jobId, job.currentStage, job.status) {
         value = try {
-            RecapWorker.load(context, job.jobId)
+            RecapWorker.load(context, job.jobId) to RecapWorker.loadNarration(context, job.jobId)
         } catch (_: Exception) {
-            null
+            null to null
         }
     }
-    val narration by produceState<Narration?>(null, job.jobId, job.currentStage, job.status) {
-        value = try {
-            RecapWorker.loadNarration(context, job.jobId)
-        } catch (_: Exception) {
-            null
-        }
+    if (loaded == null) {
+        Text("ရလဒ် ဖတ်နေသည်…")
+        return
     }
-    if (result == null && narration == null) return
+    val (result, narration) = loaded
+    if (result == null && narration == null) {
+        Text("ရလဒ် ဖတ်၍ မရပါ — ပြန်ကြိုးစားပါ")
+        return
+    }
     var copied by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(copied) {
         if (copied != null) {
@@ -372,7 +406,7 @@ private fun ResultsViewer(job: RecapJob) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("ရလဒ်", style = MaterialTheme.typography.titleMedium)
         result?.let { recap ->
-            Text(recap.script.scriptText)
+            Text(recap.script.scriptText, style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp))
             Button(onClick = {
                 clipboard.setText(AnnotatedString(recap.script.scriptText))
                 copied = "ဇာတ်ကြောင်း"
@@ -511,6 +545,7 @@ private fun NarrationPlayer(audioUri: Uri, durationSec: Double) {
             enabled = prepared
         )
         error?.let { Text(it) }
+        if (!prepared && error == null) Text("အသံဖိုင် ဖွင့်နေသည်…")
     }
 }
 
