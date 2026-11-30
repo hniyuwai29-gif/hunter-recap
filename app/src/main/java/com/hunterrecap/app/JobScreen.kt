@@ -228,10 +228,12 @@ private fun JobHistorySection(onJobDeleted: (String) -> Unit) {
     var deleteMessage by remember { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("အရင်လုပ်ခဲ့တဲ့ recap တွေ", style = MaterialTheme.typography.titleMedium)
-        if (totalSize == null) {
+        // Delegated properties do not smart-cast, so copy to a local first.
+        val size = totalSize
+        if (size == null) {
             Text("သိုလှောင်မှု တွက်ချက်နေသည်…")
         } else {
-            Text("သိုလှောင်မှု စုစုပေါင်း — " + Formatter.formatFileSize(context, totalSize))
+            Text("သိုလှောင်မှု စုစုပေါင်း — " + Formatter.formatFileSize(context, size))
         }
         if (jobs.isEmpty()) {
             Text("recap မရှိသေးဘူး")
@@ -387,11 +389,13 @@ private fun ResultsViewer(job: RecapJob) {
             null to null
         }
     }
-    if (loaded == null) {
+    // Delegated properties do not smart-cast, so copy to a local first.
+    val pair = loaded
+    if (pair == null) {
         Text("ရလဒ် ဖတ်နေသည်…")
         return
     }
-    val (result, narration) = loaded
+    val (result, narration) = pair
     if (result == null && narration == null) {
         Text("ရလဒ် ဖတ်၍ မရပါ — ပြန်ကြိုးစားပါ")
         return
