@@ -24,7 +24,7 @@ internal fun TranscriptionControls(
     val scope = rememberCoroutineScope()
     val links = LocalUriHandler.current
     var notice by remember { mutableStateOf<String?>(null) }
-    Button(onClick = onOpenSettings) { Text("Settings") }
+    Button(onClick = onOpenSettings) { Text("ဆက်တင်") }
     notice?.let { Text(it) }
     val jobs by remember(context) { RecapWorker.selectable(context) }.collectAsState(emptyList())
     var selected by rememberSaveable(currentId) { mutableStateOf(currentId) }
@@ -62,11 +62,11 @@ internal fun TranscriptionControls(
     }
     val transcription = job.currentStage == PipelineStage.transcription
     when {
-        job.status == JobStatus.transcribing -> Text("Transcribing: ${job.progressPercent}%")
+        job.status == JobStatus.transcribing -> Text("စာသားထုတ်နေသည် — ${job.progressPercent}%")
         else -> {
             job.transcriptNote?.let {
                 Text(it)
-                if (it == MISSING_KEY) TextButton(onClick = { links.openUri(AI_STUDIO) }) { Text(AI_STUDIO) }
+                if (it == MISSING_KEY) TextButton(onClick = { links.openUri(AI_STUDIO) }) { Text("Google AI Studio မှာ key လုပ်ရန်") }
             }
             Button(onClick = {
                 scope.launch {
@@ -78,7 +78,7 @@ internal fun TranscriptionControls(
                         notice = "စာသားထုတ်ယူမှု စတင်၍ မရပါ — ပြန်လုပ်ပါ"
                     }
                 }
-            }) { Text(if (transcription) "Resume transcription" else "Transcribe with Gemini") }
+            }) { Text(if (transcription) "စာသားထုတ်ယူမှု ဆက်လုပ်ပါ" else "Gemini ဖြင့် စာသားထုတ်ယူပါ") }
         }
     }
 }
