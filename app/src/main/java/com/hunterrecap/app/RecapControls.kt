@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.hunterrecap.core.data.*
+import com.hunterrecap.core.narration.NarrationWorker
 import com.hunterrecap.core.recap.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +44,28 @@ internal fun RecapControls(job: RecapJob) {
     }
     if (job.status == JobStatus.failed) job.transcriptNote?.let { Text(it) }
     when {
-        ready -> Text("ဇာတ်ကြောင်း သိမ်းပြီးပါပြီ — အသံသွင်းရန် အသင့်ဖြစ်ပါပြီ")
+        ready -> {
+            Text("ဇာတ်ကြောင်း သိမ်းပြီးပါပြီ — အသံသွင်းရန် အသင့်ဖြစ်ပါပြီ")
+            if (job.status == JobStatus.narrating) {
+                Text("အသံထုတ်နေသည် — ${job.progressPercent}%")
+            } else {
+                job.transcriptNote?.let { Text(it) }
+                Button(onClick = {
+                    scope.launch {
+                        try {
+                            error = null
+                            NarrationWorker.enqueue(context, job.jobId)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            error = "အသံထုတ်ယူမှု စတင်၍ မရပါ"
+                        }
+                    }
+                }) {
+                    Text("Narration အသံ ထုတ်ပါ")
+                }
+            }
+        }
         job.status == JobStatus.scripting -> Text("ဇာတ်ကြောင်း ပြင်ဆင်နေသည် — ${job.progressPercent}%")
         else -> Button(onClick = {
             scope.launch {
