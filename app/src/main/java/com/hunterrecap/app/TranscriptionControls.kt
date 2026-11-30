@@ -15,12 +15,13 @@ import com.hunterrecap.core.narration.NarrationSettings
 import com.hunterrecap.core.data.NarrationVoice
 import com.hunterrecap.core.data.JobStatus
 import com.hunterrecap.core.data.PipelineStage
+import com.hunterrecap.core.data.RecapJob
 import com.hunterrecap.core.transcript.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun TranscriptionControls(currentId: String?) {
+internal fun TranscriptionControls(currentId: String?, onJobSelected: (RecapJob?) -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val links = LocalUriHandler.current
@@ -70,6 +71,7 @@ internal fun TranscriptionControls(currentId: String?) {
     val jobs by remember(context) { RecapWorker.selectable(context) }.collectAsState(emptyList())
     var selected by rememberSaveable(currentId) { mutableStateOf(currentId) }
     val job = jobs.find { it.jobId == selected } ?: jobs.firstOrNull() ?: return
+    LaunchedEffect(job) { onJobSelected(job) }
     var menu by remember { mutableStateOf(false) }
     TextButton(onClick = { menu = true }) { Text("အသံမှတ်တမ်း · ${job.videoName}") }
     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
