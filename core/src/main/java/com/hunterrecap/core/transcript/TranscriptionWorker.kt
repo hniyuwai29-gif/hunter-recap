@@ -57,7 +57,8 @@ class TranscriptionWorker(context: Context, params: WorkerParameters) : Coroutin
                     ?: throw TranscriptError("ထုတ်ယူထားသော အသံဖိုင် ရှာမတွေ့ပါ")
                 val duration = requireNotNull(job.videoDurationMs)
                 var fullText = saved?.fullText.orEmpty()
-                audioChunks(context, audio, previous?.getLong("endMs") ?: 0L, duration,
+                val chunkMs = AudioChunkSettings.minutes(context) * 60_000L
+                audioChunks(context, audio, previous?.getLong("endMs") ?: 0L, duration, chunkMs,
                     File(context.cacheDir, "transcribe-${job.jobId}.tmp")) { chunk ->
                     val text = client.transcribe(chunk)
                     withContext(NonCancellable) {
