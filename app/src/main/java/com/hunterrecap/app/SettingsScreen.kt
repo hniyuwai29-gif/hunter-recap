@@ -51,7 +51,7 @@ internal fun SettingsScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         TextButton(onClick = onBack) { Text("← ပြန်သွားမည်") }
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        Text("ဆက်တင်", style = MaterialTheme.typography.headlineMedium)
         KeySection { notice = it }
         VoiceSetting()
         ChunkMinutesSetting()
@@ -69,7 +69,11 @@ private fun KeySection(onNotice: (String) -> Unit) {
     var saving by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val hasKey by produceState<Boolean?>(null, context) {
+    // Re-read the key status after every save/delete so the status line and
+    // the Save button label refresh immediately instead of staying stale
+    // until the screen is reopened.
+    var keyVersion by remember { mutableStateOf(0) }
+    val hasKey by produceState<Boolean?>(null, context, keyVersion) {
         value = withContext(Dispatchers.IO) {
             try {
                 GeminiKey.hasKey(context)
@@ -101,6 +105,7 @@ private fun KeySection(onNotice: (String) -> Unit) {
                     GeminiKey.save(context, draft)
                     draft = ""
                     failed = false
+                    keyVersion++
                     onNotice("Key သိမ်းပြီးပါပြီ")
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -127,6 +132,7 @@ private fun KeySection(onNotice: (String) -> Unit) {
                         try {
                             GeminiKey.delete(context)
                             failed = false
+                            keyVersion++
                             onNotice("Key ဖျက်ပြီးပါပြီ")
                         } catch (cancelled: CancellationException) {
                             throw cancelled
@@ -163,6 +169,7 @@ private fun VoiceSetting() {
         }
     }
     Text("ဇာတ်ကြောင်းဖတ်မည့် အသံ", style = MaterialTheme.typography.titleMedium)
+    if (selected == null && error == null) Text("ဖတ်နေသည်…")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         NarrationVoice.entries.forEach { voice ->
             val name = if (voice == NarrationVoice.nilar) "နီလာ" else "သီဟ"
@@ -206,6 +213,7 @@ private fun ChunkMinutesSetting() {
     }
     Text("အသံ အပိုင်းခွဲခြင်း", style = MaterialTheme.typography.titleMedium)
     Text("ဗီဒီယို အသံကို ဘယ်နှမိနစ် တစ်ပိုင်းစီ ခွဲပြီး Gemini ကို ပို့မလဲ — ပုံသေ ${AudioChunkSettings.DEFAULT_MINUTES} မိနစ်။ နောက် စာသားထုတ်ယူမှုမှ စပြီး အသုံးပြုမယ်။")
+    if (selected == null && error == null) Text("ဖတ်နေသည်…")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AudioChunkSettings.CHOICES.forEach { minutes ->
             FilterChip(selected = selected == minutes, enabled = !saving && (selected != null || error != null),
