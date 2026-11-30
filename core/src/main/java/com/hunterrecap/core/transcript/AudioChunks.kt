@@ -6,6 +6,9 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.net.Uri
+import com.hunterrecap.core.data.HunterRecapDatabase
+import com.hunterrecap.core.data.Setting
+import com.hunterrecap.core.data.SettingKey
 import java.io.File
 import java.nio.ByteBuffer
 import kotlinx.coroutines.currentCoroutineContext
@@ -13,8 +16,28 @@ import kotlinx.coroutines.ensureActive
 
 internal data class Chunk(val file: File, val mime: String, val startMs: Long, val endMs: Long, val last: Boolean)
 
+/** Audio chunk length for transcription, stored with the existing Room settings table. */
+object AudioChunkSettings {
+    const val DEFAULT_MINUTES = 10
+    val CHOICES = listOf(5, 10, 15)
+
+    internal fun parseMinutes(value: String?): Int =
+        value?.toIntOrNull()?.takeIf { it in 1..30 } ?: DEFAULT_MINUTES
+
+    suspend fun minutes(context: Context): Int {
+        val value = HunterRecapDatabase.getInstance(context).settings().value(SettingKey.audio_chunk_minutes)
+        return parseMinutes(value)
+    }
+
+    suspend fun save(context: Context, minutes: Int) {
+        require(minutes in 1..30)
+        HunterRecapDatabase.getInstance(context).settings()
+            .save(Setting(SettingKey.audio_chunk_minutes, minutes.toString()))
+    }
+}
+
 internal suspend fun audioChunks(
-    context: Context, audio: Uri, resumeMs: Long, fallbackDuration: Long, temp: File,
+    context: Context, audio: Uri, resumeMs: Long, fallbackDuration: Long, chunkMs: Long, temp: File,
     consume: suspend (Chunk) -> Unit
 ) {
     val reader = MediaExtractor()
@@ -41,7 +64,7 @@ internal suspend fun audioChunks(
         val bytes = ByteArray(buffer.capacity())
         val info = MediaCodec.BufferInfo()
         while (reader.sampleTime >= 0) {
-            val end = start + 600_000L
+            val end = start + chunkMs
             val first = reader.sampleTime
             val boundary = origin + end * 1000
             check(first < boundary) { "Discontinuous audio timestamps" }
