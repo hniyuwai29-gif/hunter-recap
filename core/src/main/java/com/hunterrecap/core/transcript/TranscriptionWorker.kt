@@ -89,9 +89,9 @@ class TranscriptionWorker(context: Context, params: WorkerParameters) : Coroutin
         val channel = "transcription"
         val context = applicationContext
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(channel, "Transcription", NotificationManager.IMPORTANCE_LOW))
+            NotificationChannel(channel, "စာသားထုတ်ယူခြင်း", NotificationManager.IMPORTANCE_LOW))
         val note = Notification.Builder(context, channel).setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("Hunter Recap").setContentText("Transcribing audio").setOngoing(true).build()
+            .setContentTitle("Hunter Recap").setContentText("အသံ စာသားထုတ်ယူနေသည်").setOngoing(true).build()
         return if (Build.VERSION.SDK_INT >= 29) {
             ForegroundInfo(id.hashCode(), note, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else ForegroundInfo(id.hashCode(), note)
