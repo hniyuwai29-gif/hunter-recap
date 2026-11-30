@@ -24,6 +24,13 @@ object GeminiKey {
         check(preferences(context).edit().putString("credential", value.trim()).commit())
     }
 
+    fun hasKey(context: Context): Boolean =
+        preferences(context).getString("credential", null)?.isNotBlank() == true
+
+    suspend fun delete(context: Context) = withContext(Dispatchers.IO) {
+        check(preferences(context).edit().remove("credential").commit())
+    }
+
     internal fun read(context: Context): String = preferences(context).getString("credential", null)
         ?.takeIf { it.isNotBlank() } ?: throw TranscriptError(MISSING_KEY)
 }
