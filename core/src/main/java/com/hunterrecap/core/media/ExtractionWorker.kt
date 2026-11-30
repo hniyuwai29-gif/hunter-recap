@@ -59,7 +59,7 @@ class ExtractionWorker(context: Context, params: WorkerParameters) : CoroutineWo
             extractFrames(context, video, duration, folder, ::progress)
             val saved = context.getSharedPreferences("extracted-folders", Context.MODE_PRIVATE)
                 .edit().putString(job.jobId, folder.uri.toString()).commit()
-            check(saved) { "Cannot save the extraction folder location." }
+            check(saved) { "ထုတ်ယူထားသော ဖိုင်တွဲ နေရာကို သိမ်း၍ မရပါ" }
             jobs.update(active.copy(status = JobStatus.paused, progressPercent = 100))
             Result.success(workDataOf("folder" to folder.uri.toString()))
         } catch (cancelled: CancellationException) {
@@ -70,18 +70,18 @@ class ExtractionWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, folder.uri) }
             }
             jobs.update(active.copy(status = JobStatus.failed))
-            Result.failure(workDataOf("error" to (error.localizedMessage ?: "Extraction failed.").take(500)))
+            Result.failure(workDataOf("error" to (error.localizedMessage ?: "ထုတ်ယူခြင်း မအောင်မြင်ပါ").take(500)))
         }
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         val channel = "extraction"
-        manager.createNotificationChannel(NotificationChannel(channel, "Video extraction", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(channel, "ဗီဒီယို ထုတ်ယူခြင်း", NotificationManager.IMPORTANCE_LOW))
         val notification = Notification.Builder(applicationContext, channel)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle("Hunter Recap")
-            .setContentText("Extracting audio and keyframes")
+            .setContentText("အသံနှင့် keyframe ပုံများ ထုတ်ယူနေသည်")
             .setOngoing(true)
             .build()
         return if (Build.VERSION.SDK_INT >= 29) {
