@@ -101,6 +101,7 @@ internal fun JobScreen() {
     var preview by rememberSaveable(stateSaver = previewSaver) { mutableStateOf<RecapJob?>(null) }
     var selectedJob by remember { mutableStateOf<RecapJob?>(null) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     val update = workId?.let { id ->
         val updates = remember(id) { ExtractionWorker.updates(context.applicationContext, id) }
         updates.collectAsState(ExtractionUpdate()).value
@@ -155,7 +156,11 @@ internal fun JobScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Hunter Recap", style = MaterialTheme.typography.headlineMedium)
-        TranscriptionControls(workId) { selectedJob = it }
+        if (showSettings) {
+            SettingsScreen { showSettings = false }
+            return@Column
+        }
+        TranscriptionControls(workId, onJobSelected = { selectedJob = it }, onOpenSettings = { showSettings = true })
         if (selectedJob == null && workId == null && preview == null) {
             Text("recap မရှိသေးဘူး — ဗီဒီယို ရွေးပြီး စလိုက်ပါ")
         }
