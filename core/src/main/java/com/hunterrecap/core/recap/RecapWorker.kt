@@ -106,7 +106,8 @@ class RecapWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         }
 
         fun selectable(context: Context) = HunterRecapDatabase.getInstance(context).jobs().observeJobs().map { jobs ->
-            jobs.filter { canScript(it) || it.currentStage == PipelineStage.transcription ||
+            jobs.filter { it.currentStage == PipelineStage.subtitles || it.currentStage == PipelineStage.save_results ||
+                canScript(it) || it.currentStage == PipelineStage.transcription ||
                 (it.currentStage == PipelineStage.extraction && it.status == JobStatus.paused && it.progressPercent == 100) }
         }
 

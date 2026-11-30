@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.hunterrecap.core.subtitles.SubtitleWorker
 import com.hunterrecap.core.recap.RecapWorker
 import com.hunterrecap.core.narration.NarrationSettings
 import com.hunterrecap.core.data.NarrationVoice
@@ -75,6 +76,25 @@ internal fun TranscriptionControls(currentId: String?) {
         jobs.forEach {
             DropdownMenuItem(text = { Text(it.videoName) }, onClick = { selected = it.jobId; menu = false })
         }
+    }
+    if (job.currentStage == PipelineStage.save_results) {
+        Text("စာတန်းထိုးဖိုင် သိမ်းပြီးပါပြီ — narration.srt")
+        return
+    }
+    if (job.currentStage == PipelineStage.subtitles) {
+        job.transcriptNote?.let { Text(it) }
+        Button(onClick = {
+            scope.launch {
+                try {
+                    SubtitleWorker.enqueue(context, job.jobId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    notice = "စာတန်းထိုး ဖန်တီးမှုကို စတင်၍ မရပါ"
+                }
+            }
+        }) { Text("စာတန်းထိုး ဖန်တီးပါ") }
+        return
     }
     if (RecapWorker.canScript(job)) {
         key(job.jobId) { RecapControls(job) }

@@ -8,6 +8,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.work.*
 import com.hunterrecap.core.data.*
+import com.hunterrecap.core.subtitles.SubtitleWorker
 import com.hunterrecap.core.narration.EdgeTtsClient
 import com.hunterrecap.core.narration.exportNarration
 import kotlinx.coroutines.CancellationException
@@ -78,7 +79,8 @@ class NarrationWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val request = OneTimeWorkRequestBuilder<NarrationWorker>()
                 .setInputData(workDataOf("job" to jobId)).build()
             WorkManager.getInstance(context)
-                .enqueueUniqueWork("narrate-$jobId", ExistingWorkPolicy.KEEP, request).await()
+                .beginUniqueWork("narrate-$jobId", ExistingWorkPolicy.KEEP, request)
+                .then(SubtitleWorker.request(jobId)).enqueue().await()
         }
     }
 }
