@@ -117,6 +117,9 @@ class RecapWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             return RecapResult(script, outputs.scenes(jobId)).takeIf { it.scenes.isNotEmpty() }
         }
 
+        suspend fun loadNarration(context: Context, jobId: String): Narration? =
+            HunterRecapDatabase.getInstance(context).outputs().narration(jobId)
+
         suspend fun enqueue(context: Context, jobId: String) {
             val request = OneTimeWorkRequestBuilder<RecapWorker>().setInputData(workDataOf("job" to jobId)).build()
             WorkManager.getInstance(context).enqueueUniqueWork("script-$jobId", ExistingWorkPolicy.KEEP, request).await()
