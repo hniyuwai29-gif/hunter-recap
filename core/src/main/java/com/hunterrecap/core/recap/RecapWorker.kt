@@ -111,6 +111,9 @@ class RecapWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 (it.currentStage == PipelineStage.extraction && it.status == JobStatus.paused && it.progressPercent == 100) }
         }
 
+        /** All jobs, newest first — for the job history screen. */
+        fun observeAllJobs(context: Context) = HunterRecapDatabase.getInstance(context).jobs().observeJobs()
+
         suspend fun load(context: Context, jobId: String): RecapResult? {
             val outputs = HunterRecapDatabase.getInstance(context).outputs()
             val script = outputs.script(jobId) ?: return null
