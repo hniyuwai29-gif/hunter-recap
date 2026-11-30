@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -49,7 +50,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import com.hunterrecap.core.data.HunterRecapDatabase
 import com.hunterrecap.core.data.JobStatus
 import com.hunterrecap.core.data.Narration
 import com.hunterrecap.core.data.PipelineStage
@@ -257,7 +257,7 @@ private fun ResultsViewer(job: RecapJob) {
     }
     val narration by produceState<Narration?>(null, job.jobId, job.currentStage, job.status) {
         value = try {
-            HunterRecapDatabase.getInstance(context).outputs().narration(job.jobId)
+            RecapWorker.loadNarration(context, job.jobId)
         } catch (_: Exception) {
             null
         }
