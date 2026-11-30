@@ -23,7 +23,7 @@ internal class OutputFolder(private val resolver: ContentResolver, val uri: Uri)
 
     fun file(name: String, mime: String): Uri = children.getOrPut(name) {
         checkNotNull(DocumentsContract.createDocument(resolver, uri, mime, name)) {
-            "Cannot create $name in the selected folder."
+            "ရွေးထားသော ဖိုင်တွဲထဲမှာ $name ကို ဖန်တီး၍ မရပါ"
         }
     }
 
@@ -37,7 +37,7 @@ internal class OutputFolder(private val resolver: ContentResolver, val uri: Uri)
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             val root = OutputFolder(resolver, parent).file("HunterRecap", Document.MIME_TYPE_DIR)
             val name = job.videoName.substringBeforeLast('.').replace(Regex("[^\\p{L}\\p{N} _-]"), "_")
-                .take(40).ifBlank { "Video" }
+                .take(40).ifBlank { "ဗီဒီယို" }
             val folder = OutputFolder(resolver, root).file("$name-${job.jobId}", Document.MIME_TYPE_DIR)
             return OutputFolder(resolver, folder)
         }
