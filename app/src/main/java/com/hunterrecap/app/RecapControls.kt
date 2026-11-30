@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hunterrecap.core.data.*
 import com.hunterrecap.core.recap.*
 import kotlinx.coroutines.CancellationException
@@ -83,7 +84,7 @@ internal fun RecapControls(job: RecapJob) {
     }
     error?.let { Text(it) }
     result?.let { recap ->
-        Text(recap.script.scriptText)
+        Text(recap.script.scriptText, style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp))
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(recap.scenes, key = { it.sceneId }) { scene ->
                 Column {
